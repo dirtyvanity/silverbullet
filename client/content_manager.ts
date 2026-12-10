@@ -31,7 +31,10 @@ import type {
 } from "@silverbulletmd/silverbullet/type/index";
 import { aliasIndexOf, type PageAliasRecord } from "../plug-api/lib/aliases.ts";
 import type { Client } from "./client.ts";
-import { diffAndPrepareChanges } from "./codemirror/cm_util.ts";
+import {
+  diffAndPrepareChanges,
+  refoldMovedText,
+} from "./codemirror/cm_util.ts";
 import {
   buildEditorExtensions,
   buildMarkdownLanguageExtension,
@@ -1216,12 +1219,16 @@ export class ContentManager {
   }
 
   setEditorText(newText: string, shouldIsolateHistory = false) {
-    const currentText = this.client.editorView.state.sliceDoc();
-    const allChanges = diffAndPrepareChanges(currentText, newText);
-    this.client.editorView.dispatch({
-      changes: allChanges,
+    const view = this.client.editorView;
+    const before = view.state;
+    const tr = before.update({
+      changes: diffAndPrepareChanges(before.sliceDoc(), newText),
       annotations: shouldIsolateHistory ? isolateHistory.of("full") : undefined,
     });
+    view.dispatch(tr);
+    // tr.changes is what applied: a read-only editor drops the edit
+    const effects = refoldMovedText(before, tr.changes);
+    if (effects.length) view.dispatch({ effects });
   }
 
   // Applies an external (storage-side) content change as a minimal,
