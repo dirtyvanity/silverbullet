@@ -45,6 +45,8 @@ export type MarkdownRenderOptions = {
   // When defined, use to inline images as data: urls
   translateUrls?: (url: string, type: "link" | "image") => string;
   resolveTagHref?: (tagName: string) => string;
+  // Extra CSS class for a wiki link, e.g. marking a link to a missing page
+  wikiLinkClass?: (link: string) => string;
   // Resolve a wiki-link transclusion's target the way wiki links resolve
   // (see buildResolveTransclusion)
   resolveTransclusion?: (t: Transclusion) => void;
@@ -388,8 +390,11 @@ function render(t: ParseTree, options: MarkdownRenderOptions = {}): Tag | null {
     }
 
     case "WikiLink":
-      return wikiLinkTag(t, options.shortWikiLinks, (c) =>
-        cleanTags(mapRender(c)),
+      return wikiLinkTag(
+        t,
+        options.shortWikiLinks,
+        (c) => cleanTags(mapRender(c)),
+        options.wikiLinkClass,
       );
     case "NakedURL": {
       const url = t.children![0].text!;

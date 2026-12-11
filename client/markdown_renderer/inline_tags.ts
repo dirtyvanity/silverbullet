@@ -17,6 +17,7 @@ export function wikiLinkTag(
   t: ParseTree,
   shortWikiLinks: boolean | undefined,
   renderChildren: RenderChildren,
+  wikiLinkClass?: (link: string) => string,
 ): Tag {
   const link = findNodeOfType(t, "WikiLinkPage")!.children![0].text!;
   let linkText = shortWikiLinks === true ? link.split("/").pop()! : link;
@@ -38,7 +39,7 @@ export function wikiLinkTag(
     name: "a",
     attrs: {
       href,
-      class: "wiki-link",
+      class: ["wiki-link", wikiLinkClass?.(link)].filter(Boolean).join(" "),
       "data-ref": link,
     },
     body: richAlias ? renderChildren(aliasNode!.children!) : linkText,

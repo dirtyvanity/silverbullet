@@ -566,3 +566,19 @@ test("Markdown table cells with long text are marked to wrap", () => {
   expect(html).toContain("<td>Shed</td>");
   expect(html).toContain('<td data-table-cell-wrap="">Ask about');
 });
+
+test("wiki links take the extra class from wikiLinkClass", () => {
+  const html = renderMarkdownToHtml(
+    parse(extendedMarkdownLanguage, "[[Missing Page]] and [[Existing|alias]]"),
+    {
+      wikiLinkClass: (link) =>
+        link === "Missing Page" ? "sb-wiki-link-missing" : "",
+    },
+  );
+  expect(html).toContain(
+    '<a href="/Missing%20Page" class="wiki-link sb-wiki-link-missing" data-ref="Missing Page">',
+  );
+  expect(html).toContain(
+    '<a href="/Existing" class="wiki-link" data-ref="Existing">alias</a>',
+  );
+});

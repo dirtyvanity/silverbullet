@@ -1,4 +1,5 @@
 import type { Client } from "../client.ts";
+import { buildWikiLinkClass } from "../codemirror/syntax/wiki_link_status.ts";
 import {
   buildResolveTransclusion,
   buildTranslateUrls,
@@ -36,6 +37,7 @@ export function renderHostForClient(
     renderOptions: {
       shortWikiLinks: client.config.get("shortWikiLinks", true),
       translateUrls: buildTranslateUrls(client),
+      wikiLinkClass: buildWikiLinkClass(client),
       resolveTransclusion,
     },
     resolveTransclusion,
