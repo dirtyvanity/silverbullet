@@ -1,14 +1,20 @@
 import { type Path, parseToRef } from "@silverbulletmd/silverbullet/lib/ref";
 import {
+  isBuiltinPath,
   isLocalURL,
   resolveMarkdownLink,
 } from "@silverbulletmd/silverbullet/lib/resolve";
+import { resolvePath } from "@silverbulletmd/silverbullet/lib/resolve_path";
 import {
   resolveTransclusionUrl,
   type Transclusion,
 } from "@silverbulletmd/silverbullet/lib/transclusion";
 import { identityId } from "../../../plugs/index/identity_id.ts";
 import type { Client } from "../../client.ts";
+import {
+  fileChangedEvent,
+  type Tracker,
+} from "../../space_lua/dependencies.ts";
 import { aliasIndex } from "../../lib/page_meta.ts";
 import { revealSource } from "../util.ts";
 
@@ -27,6 +33,45 @@ export function buildResolveTransclusion(
       client.clientSystem.allKnownFiles,
       aliasIndex(client.ui.viewState.allPages),
     );
+}
+
+/**
+ * Gives rendered wiki links the class the editor's own link renderer puts on
+ * a link to a missing, invalid or ambiguous page. The render is tracked, so
+ * it runs again once the file list is in or a missing page exists.
+ */
+export function buildWikiLinkClass(
+  client: Client,
+  track: Tracker,
+): (link: string) => string {
+  return (link) => {
+    const ref = parseToRef(link);
+    if (!ref) {
+      return "sb-wiki-link-invalid";
+    }
+    if (ref.path === "" || isBuiltinPath(ref.path)) {
+      return "";
+    }
+    // Until the file list is in, a page that isn't found isn't known missing
+    if (!(client.fullSyncCompleted || client.clientSystem.knownFilesLoaded)) {
+      track("file:listed");
+      return "";
+    }
+    const resolution = resolvePath(
+      ref.path,
+      client.currentPath(),
+      client.clientSystem.allKnownFiles,
+      aliasIndex(client.ui.viewState.allPages),
+    );
+    if (resolution.ambiguous) {
+      return "sb-wiki-link-ambiguous";
+    }
+    if (resolution.exists) {
+      return "";
+    }
+    track(fileChangedEvent(ref.path));
+    return "sb-wiki-link-missing";
+  };
 }
 
 export function buildTranslateUrls(client: Client): (url: string) => string {

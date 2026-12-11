@@ -36,4 +36,13 @@
     background-color: var(--editor-wiki-link-page-background-color);
     text-decoration: var(--editor-link-text-decoration);
   }
+
+  // The link color above outranks the editor's own status colors
+  a.wiki-link.sb-wiki-link-missing {
+    color: var(--editor-wiki-link-page-missing-color);
+  }
+
+  a.wiki-link:is(.sb-wiki-link-invalid, .sb-wiki-link-ambiguous) {
+    color: var(--editor-wiki-link-page-invalid-color);
+  }
 }

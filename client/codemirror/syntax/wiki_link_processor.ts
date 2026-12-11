@@ -6,16 +6,19 @@ import {
   getNameFromPath,
   parseToRef,
 } from "@silverbulletmd/silverbullet/lib/ref";
-import { fileName } from "@silverbulletmd/silverbullet/lib/resolve";
+import {
+  fileName,
+  isBuiltinPath,
+} from "@silverbulletmd/silverbullet/lib/resolve";
+import {
+  type ResolveResult,
+  resolvePath,
+} from "@silverbulletmd/silverbullet/lib/resolve_path";
 import type { Client } from "../../client.ts";
-import { pageByPath } from "../../lib/page_meta.ts";
+import { aliasIndex, pageByPath } from "../../lib/page_meta.ts";
 import { liveContextForClient } from "../../markdown_renderer/compose_client.ts";
 import { renderMarkdownInto } from "../../markdown_renderer/render_into.ts";
 import { isCursorInRange, LinkWidget } from "../util.ts";
-import {
-  resolveWikiLinkStatus,
-  wikiLinkStatusClass,
-} from "./wiki_link_status.ts";
 
 export type WikiLinkMatch = {
   leadingTrivia: string;
@@ -44,9 +47,40 @@ export function processWikiLink(options: WikiLinkProcessorOptions): any[] {
 
   const { leadingTrivia, stringRef, alias, trailingTrivia } = match;
   const ref = parseToRef(stringRef);
-  const { linkStatus, resolution } = resolveWikiLinkStatus(ref, client);
 
-  let css = wikiLinkStatusClass[linkStatus];
+  let linkStatus: "file-missing" | "default" | "invalid" | "ambiguous" =
+    "default";
+  let resolution: ResolveResult | undefined;
+
+  if (!ref) {
+    linkStatus = "invalid";
+  } else if (ref.path === "" || isBuiltinPath(ref.path)) {
+    linkStatus = "default";
+  } else {
+    resolution = resolvePath(
+      ref.path,
+      client.currentPath(),
+      client.clientSystem.allKnownFiles,
+      aliasIndex(client.ui.viewState.allPages),
+    );
+    if (resolution.ambiguous) {
+      linkStatus = "ambiguous";
+    } else if (resolution.exists) {
+      linkStatus = "default";
+    } else if (
+      client.fullSyncCompleted ||
+      client.clientSystem.knownFilesLoaded
+    ) {
+      linkStatus = "file-missing";
+    }
+  }
+
+  let css = {
+    "file-missing": "sb-wiki-link-missing",
+    invalid: "sb-wiki-link-invalid",
+    ambiguous: "sb-wiki-link-ambiguous",
+    default: "",
+  }[linkStatus];
 
   const renderingSyntax = client.ui.viewState.uiOptions.markdownSyntaxRendering;
 

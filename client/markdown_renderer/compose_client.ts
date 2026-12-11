@@ -1,8 +1,8 @@
 import type { Client } from "../client.ts";
-import { buildWikiLinkClass } from "../codemirror/syntax/wiki_link_status.ts";
 import {
   buildResolveTransclusion,
   buildTranslateUrls,
+  buildWikiLinkClass,
 } from "../codemirror/widgets/widget_util.ts";
 import {
   bakeMarkdown,
@@ -25,7 +25,7 @@ export type SandboxOptions = {
 
 export function renderHostForClient(
   client: Client,
-  opts: SandboxOptions = {},
+  opts: SandboxOptions & { track?: Tracker } = {},
 ): RenderHost {
   const resolveTransclusion = buildResolveTransclusion(client);
   return {
@@ -37,7 +37,8 @@ export function renderHostForClient(
     renderOptions: {
       shortWikiLinks: client.config.get("shortWikiLinks", true),
       translateUrls: buildTranslateUrls(client),
-      wikiLinkClass: buildWikiLinkClass(client),
+      // Only where a change to the files runs the render again
+      wikiLinkClass: opts.track && buildWikiLinkClass(client, opts.track),
       resolveTransclusion,
     },
     resolveTransclusion,

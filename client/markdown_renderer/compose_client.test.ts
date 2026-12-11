@@ -206,3 +206,111 @@ test("the sandbox host is keyed by its content", () => {
   expect(a.dataset.sandboxContent).not.toBe(c.dataset.sandboxContent);
   expect(a.dataset.sandboxContent).not.toBe(d.dataset.sandboxContent);
 });
+
+function linkClasses(node: HTMLElement): Record<string, string> {
+  return Object.fromEntries(
+    [...node.querySelectorAll("a[data-ref]")].map((a) => [
+      a.getAttribute("data-ref"),
+      a.className,
+    ]),
+  );
+}
+
+async function renderedLinkClasses(
+  links: string[],
+  { knownFilesLoaded = true, tracked = true } = {},
+) {
+  const client = fakeClient(await buildTestEnv());
+  const files = client.clientSystem.allKnownFiles;
+  for (const file of ["Existing.md", "A/Same.md", "B/Same.md", "plan.pdf"]) {
+    files.add(file);
+  }
+  client.clientSystem.knownFilesLoaded = knownFilesLoaded;
+  client.currentPath = () => "Workshop.md";
+  client.ui.viewState.allPages = [
+    { ref: "Existing", name: "Existing", aliases: ["Nickname"] },
+  ] as any;
+  const events: string[] = [];
+  const { node } = await renderValue(
+    await renderLuaExpression(client, JSON.stringify(links.join(" "))),
+    liveContextForClient(
+      client,
+      tracked ? { track: (event) => events.push(event) } : {},
+    ),
+  );
+  return { classes: linkClasses(node), events };
+}
+
+test("a Lua-built link to a missing page gets the editor's missing class", async () => {
+  const { classes, events } = await renderedLinkClasses([
+    "[[Missing Page]]",
+    "[[Missing Too|alias]]",
+    "[[Gone#Header]]",
+    "[[Gone@3]]",
+    "[[A/Gone]]",
+  ]);
+  expect(classes).toEqual({
+    "Missing Page": "wiki-link sb-wiki-link-missing",
+    "Missing Too": "wiki-link sb-wiki-link-missing",
+    "Gone#Header": "wiki-link sb-wiki-link-missing",
+    "Gone@3": "wiki-link sb-wiki-link-missing",
+    "A/Gone": "wiki-link sb-wiki-link-missing",
+  });
+  // Creating a page renders the links to it again
+  expect(new Set(events)).toEqual(
+    new Set(
+      ["Missing Page", "Missing Too", "Gone", "A/Gone"].map(
+        (page) => `file:changed:${page}.md`,
+      ),
+    ),
+  );
+});
+
+test("Lua-built links that resolve keep the plain link class", async () => {
+  const links = [
+    "Existing",
+    "Existing|alias",
+    "Existing#Header",
+    "Existing@3",
+    "existing",
+    "Nickname",
+    "A/Same",
+    "plan.pdf",
+    "#Header",
+    "@3",
+    "tag:idea",
+  ];
+  expect(await renderedLinkClasses(links.map((l) => `[[${l}]]`))).toEqual({
+    classes: Object.fromEntries(
+      links.map((l) => [l.split("|")[0], "wiki-link"]),
+    ),
+    events: [],
+  });
+});
+
+test("Lua-built ambiguous and invalid links get the editor's classes", async () => {
+  const { classes } = await renderedLinkClasses(["[[Same]]", "[[../Up]]"]);
+  expect(classes).toEqual({
+    Same: "wiki-link sb-wiki-link-ambiguous",
+    "../Up": "wiki-link sb-wiki-link-invalid",
+  });
+});
+
+test("no Lua-built link is marked before the file list is loaded", async () => {
+  expect(
+    await renderedLinkClasses(["[[Missing Page]]", "[[Same]]"], {
+      knownFilesLoaded: false,
+    }),
+  ).toEqual({
+    classes: { "Missing Page": "wiki-link", Same: "wiki-link" },
+    // The loaded list renders them again
+    events: ["file:listed", "file:listed"],
+  });
+});
+
+test("a render nothing refreshes leaves its links unmarked", async () => {
+  const { classes } = await renderedLinkClasses(["[[Missing Page]]"], {
+    tracked: false,
+  });
+  expect(classes).toEqual({ "Missing Page": "wiki-link" });
+});

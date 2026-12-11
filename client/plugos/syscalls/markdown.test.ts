@@ -1,4 +1,3 @@
-import { BasenameIndex } from "@silverbulletmd/silverbullet/lib/resolve_path";
 // @vitest-environment happy-dom
 import { expect, test } from "vitest";
 import type { Client } from "../../client.ts";
@@ -21,15 +20,10 @@ async function syscalls() {
   const t = await buildTestEnv();
   const client = {
     space: t.space,
-    clientSystem: {
-      spaceLuaEnv: t.sle,
-      pageScopes: testHost(t).pageScopes,
-      allKnownFiles: new BasenameIndex(),
-    },
+    clientSystem: { spaceLuaEnv: t.sle, pageScopes: testHost(t).pageScopes },
     config: { get: (_k: unknown, d: unknown) => d },
     ui: { viewState: { allPages: [] } },
     currentName: () => "Host",
-    currentPath: () => "Host.md",
     currentPageMeta: () => ({ name: "Host" }),
   } as unknown as Client;
   const mapping = markdownSyscalls(client) as Record<string, any>;
@@ -111,15 +105,10 @@ async function withEnv() {
   const t = await buildTestEnv();
   const client = {
     space: t.space,
-    clientSystem: {
-      spaceLuaEnv: t.sle,
-      pageScopes: testHost(t).pageScopes,
-      allKnownFiles: new BasenameIndex(),
-    },
+    clientSystem: { spaceLuaEnv: t.sle, pageScopes: testHost(t).pageScopes },
     config: { get: (_k: unknown, d: unknown) => d },
     ui: { viewState: { allPages: [] } },
     currentName: () => "Host",
-    currentPath: () => "Host.md",
     currentPageMeta: () => ({ name: "Host" }),
   } as unknown as Client;
   const mapping = markdownSyscalls(client) as Record<string, any>;
